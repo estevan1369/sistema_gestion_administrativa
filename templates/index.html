@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Dashboard SENA - Aprendices</title>
+    <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+    <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.0.0-beta3/css/all.min.css">
+</head>
+<body>
+    <div class="dashboard-container">
+        <header class="dashboard-header">
+            <h1><i class="fas fa-graduation-cap"></i> Dashboard Aprendices SENA</h1>
+            <span class="badge">MongoDB + Flask</span>
+        </header>
+
+        <!-- Tarjetas de métricas (6 en total) -->
+        <section class="cards-grid">
+            <div class="card card-morado">
+                <div class="card-icon"><i class="fas fa-user-check"></i></div>
+                <div class="card-content">
+                    <h3>Activos</h3>
+                    <p class="card-number">{{ activos }}</p>
+                </div>
+            </div>
+            <div class="card card-morado-claro">
+                <div class="card-icon"><i class="fas fa-users"></i></div>
+                <div class="card-content">
+                    <h3>Total</h3>
+                    <p class="card-number">{{ total }}</p>
+                </div>
+            </div>
+            <div class="card card-morado">
+                <div class="card-icon"><i class="fas fa-arrow-up"></i></div>
+                <div class="card-content">
+                    <h3>Rango mayor edad</h3>
+                    <p class="card-number">{{ edad_max }}</p>
+                </div>
+            </div>
+            <div class="card card-morado-claro">
+                <div class="card-icon"><i class="fas fa-arrow-down"></i></div>
+                <div class="card-content">
+                    <h3>Rango menor edad</h3>
+                    <p class="card-number">{{ edad_min }}</p>
+                </div>
+            </div>
+            <div class="card card-morado">
+                <div class="card-icon"><i class="fas fa-city"></i></div>
+                <div class="card-content">
+                    <h3>Ciudad Palmira</h3>
+                    <p class="card-number">{{ ciudad_palmira }}</p>
+                </div>
+            </div>
+            <div class="card card-morado-claro">
+                <div class="card-icon"><i class="fas fa-city"></i></div>
+                <div class="card-content">
+                    <h3>Ciudad Cali</h3>
+                    <p class="card-number">{{ ciudad_cali }}</p>
+                </div>
+            </div>
+        </section>
+
+        <!-- Sección: Formulario + Filtros + Lista -->
+        <section class="data-section">
+            <div class="form-wrapper">
+                <h2><i class="fas fa-user-plus"></i> Nuevo Aprendiz</h2>
+                <form method="POST" class="formulario">
+                    <input type="text" name="nombre" placeholder="Nombre" required>
+                    <input type="number" name="edad" placeholder="Edad" required>
+                    <input type="text" name="ciudad" placeholder="Ciudad">
+                    <input type="text" name="programa" placeholder="Programa">
+                    <input type="text" name="estado" placeholder="Estado (Activo / Inactivo)">
+                    <button type="submit"><i class="fas fa-save"></i> Insertar</button>
+                </form>
+
+                <div class="filtros">
+                    <h3><i class="fas fa-search"></i> Filtrar aprendices</h3>
+                    <div class="filtros-grid">
+                        <input type="text" id="filtroCiudad" placeholder="Ciudad" class="filtro-input">
+                        <input type="text" id="filtroPrograma" placeholder="Programa" class="filtro-input">
+                        <input type="text" id="filtroEstado" placeholder="Estado" class="filtro-input">
+                        <button id="limpiarFiltros" class="btn-limpiar"><i class="fas fa-undo"></i> Limpiar</button>
+                    </div>
+                </div>
+            </div>
+
+            <div class="list-wrapper">
+                <h2><i class="fas fa-list"></i> Lista de Aprendices ({{ total }})</h2>
+                <ul class="lista-documentos" id="listaAprendices">
+                    {% if documentos %}
+                        {% for doc in documentos %}
+                            <li class="aprendiz-item" data-id="{{ doc._id }}" 
+                                data-nombre="{{ doc.nombre }}" 
+                                data-edad="{{ doc.edad }}" 
+                                data-ciudad="{{ doc.ciudad or 'No especificada' }}"
+                                data-programa="{{ doc.programa or 'No especificado' }}"
+                                data-estado="{{ doc.estado or 'Activo' }}">
+                                <span class="nombre"><i class="fas fa-user"></i> {{ doc.nombre }}</span>
+                                <span class="edad"><i class="fas fa-calendar"></i> {{ doc.edad }} años</span>
+                                <span class="badge-estado">{{ doc.estado or 'Activo' }}</span>
+                                <a href="{{ url_for('eliminar', id=doc._id) }}" class="btn-eliminar" title="Eliminar">
+                                    <i class="fas fa-trash-alt"></i>
+                                </a>
+                            </li>
+                        {% endfor %}
+                    {% else %}
+                        <li class="vacio"><i class="fas fa-inbox"></i> No hay aprendices aún</li>
+                    {% endif %}
+                </ul>
+            </div>
+        </section>
+    </div>
+
+    <!-- Modal para ver detalles -->
+    <div id="modalDetalle" class="modal">
+        <div class="modal-content">
+            <span class="modal-cerrar">&times;</span>
+            <h2 id="modalNombre">Nombre</h2>
+            <div class="modal-body">
+                <p><strong><i class="fas fa-calendar"></i> Edad:</strong> <span id="modalEdad"></span></p>
+                <p><strong><i class="fas fa-city"></i> Ciudad:</strong> <span id="modalCiudad"></span></p>
+                <p><strong><i class="fas fa-graduation-cap"></i> Programa:</strong> <span id="modalPrograma"></span></p>
+                <p><strong><i class="fas fa-info-circle"></i> Estado:</strong> <span id="modalEstado"></span></p>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Funcionalidad del modal
+        const modal = document.getElementById('modalDetalle');
+        const cerrarModal = document.querySelector('.modal-cerrar');
+
+        document.querySelectorAll('.aprendiz-item').forEach(item => {
+            item.addEventListener('click', function(e) {
+                if (e.target.closest('.btn-eliminar')) return;
+                document.getElementById('modalNombre').textContent = this.dataset.nombre;
+                document.getElementById('modalEdad').textContent = this.dataset.edad;
+                document.getElementById('modalCiudad').textContent = this.dataset.ciudad;
+                document.getElementById('modalPrograma').textContent = this.dataset.programa;
+                document.getElementById('modalEstado').textContent = this.dataset.estado;
+                modal.style.display = 'block';
+            });
+        });
+
+        cerrarModal.addEventListener('click', function() {
+            modal.style.display = 'none';
+        });
+        window.addEventListener('click', function(e) {
+            if (e.target == modal) {
+                modal.style.display = 'none';
+            }
+        });
+
+        // Filtros en tiempo real
+        const filtroCiudad = document.getElementById('filtroCiudad');
+        const filtroPrograma = document.getElementById('filtroPrograma');
+        const filtroEstado = document.getElementById('filtroEstado');
+        const lista = document.getElementById('listaAprendices');
+        const items = lista.querySelectorAll('.aprendiz-item');
+
+        function aplicarFiltros() {
+            const ciudadF = filtroCiudad.value.toLowerCase().trim();
+            const programaF = filtroPrograma.value.toLowerCase().trim();
+            const estadoF = filtroEstado.value.toLowerCase().trim();
+            items.forEach(item => {
+                const ciudad = (item.dataset.ciudad || '').toLowerCase();
+                const programa = (item.dataset.programa || '').toLowerCase();
+                const estado = (item.dataset.estado || '').toLowerCase();
+                const coincide = 
+                    (ciudadF === '' || ciudad.includes(ciudadF)) &&
+                    (programaF === '' || programa.includes(programaF)) &&
+                    (estadoF === '' || estado.includes(estadoF));
+                item.style.display = coincide ? 'flex' : 'none';
+            });
+        }
+
+        filtroCiudad.addEventListener('input', aplicarFiltros);
+        filtroPrograma.addEventListener('input', aplicarFiltros);
+        filtroEstado.addEventListener('input', aplicarFiltros);
+
+        document.getElementById('limpiarFiltros').addEventListener('click', function() {
+            filtroCiudad.value = '';
+            filtroPrograma.value = '';
+            filtroEstado.value = '';
+            aplicarFiltros();
+        });
+    </script>
+</body>
+</html>
